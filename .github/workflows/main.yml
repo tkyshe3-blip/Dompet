@@ -1,0 +1,84 @@
+name: Build Dompet APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ambil file Dompet
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Siapkan Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Siapkan Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Bongkar Dompet V12
+        run: |
+          mkdir -p www
+          unzip -o Dompet_V12_Siap_Dibungkus_APK.zip
+          cp -r Dompet/. www/
+
+      - name: Buat konfigurasi aplikasi
+        run: |
+          cat > package.json <<'EOF'
+          {
+            "name": "dompet",
+            "version": "1.0.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/core": "^7.0.0",
+              "@capacitor/android": "^7.0.0"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "^7.0.0"
+            }
+          }
+          EOF
+
+          npm install
+
+          cat > capacitor.config.ts <<'EOF'
+          import type { CapacitorConfig } from '@capacitor/cli';
+
+          const config: CapacitorConfig = {
+            appId: 'com.dompet.app',
+            appName: 'Dompet',
+            webDir: 'www'
+          };
+
+          export default config;
+          EOF
+
+      - name: Buat aplikasi Android
+        run: |
+          npx cap add android
+          npx cap copy android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Simpan APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dompet-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
